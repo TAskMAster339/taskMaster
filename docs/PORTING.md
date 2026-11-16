@@ -49,14 +49,20 @@ sudo dnf --setopt=localpkg_gpgcheck=True install ./taskMaster-fedora-x86_64.rpm
 // Внутри binds
 Ctrl+Alt+Space { spawn "taskmaster" "--toggle-overlay"; }
 
-// На верхнем уровне
+// На верхнем уровне, после общих правил размеров и оформления
 window-rule {
     match app-id="^taskmaster$" title="^taskMaster Overlay$"
     open-floating true
+    default-column-width {}
+    default-window-height {}
+    draw-border-with-background false
+    geometry-corner-radius 0
 }
 ```
 
-Через `niri msg pick-window` можно проверить, что установленный оверлей соответствует правилу. В локальной сборке на Niri 26.04 команда `niri msg windows` показала app-id `taskmaster`, заголовок `taskMaster Overlay` и плавающее состояние. Проверьте конфиг командой `niri validate`. В Wayland taskMaster передаёт размещение композитору. Для уведомлений в Niri запустите службу, реализующую `org.freedesktop.Notifications`. [Правила окон Niri](https://niri-wm.github.io/niri/Configuration%3A-Window-Rules.html)
+Пустые настройки ширины и высоты сбрасывают размеры из общих правил и позволяют оверлею расширяться при появлении таймеров. Параметр `draw-border-with-background false` оставляет подсветку фокуса по краям окна, чтобы она не заливала прозрачную область. Нулевой радиус сохраняет углы карточки при включённом `clip-to-geometry`.
+
+Проверьте конфиг командой `niri validate`, затем закройте и заново откройте оверлей. В выводе `niri msg --json windows` у окна `taskMaster Overlay` должно быть `"is_floating": true`. На Fedora 45 с Niri 26.04 проверены открытие, скрытие и повторное открытие установленного оверлея с активным таймером и без него. В Wayland taskMaster передаёт размещение композитору. Для уведомлений в Niri запустите службу, реализующую `org.freedesktop.Notifications`. [Правила окон Niri](https://niri-wm.github.io/niri/Configuration%3A-Window-Rules.html)
 
 В Plasma Wayland для удержания оверлея поверх обычных окон откройте **Параметры системы → Управление окнами → Правила окон**:
 
