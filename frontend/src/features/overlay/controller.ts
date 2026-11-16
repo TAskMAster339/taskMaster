@@ -148,6 +148,18 @@ export async function renderOverlay(): Promise<void> {
     let shownTaskId: string | null = null;
     const enteringTimerIds = new Set<string>();
     const endingTimers = new Map<string, Timer>();
+    const animateTimerExit = (timer: Timer): void => {
+        const id = timer.id;
+        const snapshot = { ...timer };
+        endingTimers.set(id, snapshot);
+        window.setTimeout(() => {
+            if (endingTimers.get(id) !== snapshot)
+                return;
+            endingTimers.delete(id);
+            visibleTimerIds.delete(id);
+            void load();
+        }, 900);
+    };
     const load = async (): Promise<void> => {
         if (loadingOverlay || draggingOverlayTimer)
             return;
@@ -160,7 +172,7 @@ export async function renderOverlay(): Promise<void> {
             for (const timer of allTimers)
                 if (timer.status === "running" && !hiddenTimerIds.has(timer.id))
                     visibleTimerIds.add(timer.id);
-            const runningTimers = [...visibleTimerIds].map((id) => allTimers.find((timer) => timer.id === id)).filter((timer): timer is Timer => Boolean(timer && timer.status !== "finished"));
+            const runningTimers = [...visibleTimerIds].map((id) => allTimers.find((timer) => timer.id === id)).filter((timer): timer is Timer => Boolean(timer && timer.status !== "finished" && !endingTimers.has(timer.id)));
             const runningIds = new Set(runningTimers.map((timer) => timer.id));
             for (const timer of runningTimers) {
                 if (!previousRunningIds.has(timer.id)) {
@@ -171,10 +183,8 @@ export async function renderOverlay(): Promise<void> {
             for (const id of previousRunningIds) {
                 if (!runningIds.has(id)) {
                     const finished = allTimers.find((timer) => timer.id === id && timer.status === "finished");
-                    if (finished) {
-                        endingTimers.set(id, finished);
-                        window.setTimeout(() => { endingTimers.delete(id); visibleTimerIds.delete(id); void load(); }, 900);
-                    }
+                    if (finished)
+                        animateTimerExit(finished);
                 }
             }
             previousRunningIds = runningIds;
@@ -281,15 +291,13 @@ export async function renderOverlay(): Promise<void> {
             overlayRoot.querySelectorAll<HTMLButtonElement>("[data-hide-overlay-timer]").forEach((button) => {
                 button.onclick = () => {
                     const id = button.dataset.hideOverlayTimer;
-                    if (!id)
-                        return;
-                    hiddenTimerIds.add(id);
                     const timer = runningTimers.find((item) => item.id === id);
-                    if (timer)
-                        endingTimers.set(id, timer);
-                    previousRunningIds.delete(id);
+                    if (!timer || endingTimers.has(timer.id))
+                        return;
+                    hiddenTimerIds.add(timer.id);
+                    previousRunningIds.delete(timer.id);
+                    animateTimerExit(timer);
                     void load();
-                    window.setTimeout(() => { visibleTimerIds.delete(id); endingTimers.delete(id); void load(); }, 900);
                 };
             });
             lastLanguage = language();
@@ -376,6 +384,11 @@ export async function renderOverlay(): Promise<void> {
             loadingOverlay = false;
         }
     };
+    await listen<string>("timer-started", ({ payload: id }) => {
+        hiddenTimerIds.delete(id);
+        endingTimers.delete(id);
+        void load();
+    });
     await load();
     void listen("tasks-changed", () => { void load(); });
     void listen("overlay-settings-error", () => { overlayError = t("Не удалось сохранить положение оверлея."); void load(); });

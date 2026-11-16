@@ -55,7 +55,9 @@ mockIPC(async (command, args) => {
       task.reminderAt = command === 'set_task_reminder' ? args.reminderAt : null;
       task.reminderState = task.reminderAt ? 'pending' : null; return;
     }
-    case 'start_timer': timers[0].status = 'running'; return;
+    case 'start_timer':
+      timers[0].status = 'running';
+      await emit('timer-started', args.id); return;
     case 'pause_timer': timers[0].status = 'paused'; return;
     case 'reset_timer': timers[0].status = 'ready'; return;
     case 'open_about_link': return;

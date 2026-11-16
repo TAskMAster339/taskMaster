@@ -2,7 +2,7 @@ use crate::app::error::AppError;
 use crate::app::state::{AppState, with_store};
 use crate::domain::models::Timer;
 use crate::persistence::store::TaskStore;
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 
 #[tauri::command]
 pub(crate) fn list_timers(state: State<'_, AppState>) -> Result<Vec<Timer>, AppError> {
@@ -28,8 +28,14 @@ pub(crate) fn create_timer(
 }
 
 #[tauri::command]
-pub(crate) fn start_timer(id: String, state: State<'_, AppState>) -> Result<(), AppError> {
-    with_store(&state, |store| store.start_timer(&id))
+pub(crate) fn start_timer(
+    id: String,
+    state: State<'_, AppState>,
+    app: AppHandle,
+) -> Result<(), AppError> {
+    with_store(&state, |store| store.start_timer(&id))?;
+    let _ = app.emit("timer-started", id);
+    Ok(())
 }
 
 #[tauri::command]

@@ -343,3 +343,37 @@ test('Linux overlay can lock and unlock its position', async () => {
   assert.deepEqual(errors, []);
  } finally { await context.close(); }
 });
+
+test('a hidden timer returns to the overlay on restart or resume', async () => {
+ const context = await browser.newContext();
+ const page = await context.newPage();
+ try {
+  await page.goto(`${base}/tests/fixtures/feature-check.html?window=overlay&running=1`);
+  await page.waitForFunction(() => window.featureFixture?.ready);
+  const card = page.locator('[data-timer-card="fixture-timer"]');
+  await card.locator('[data-hide-overlay-timer]').click();
+  await card.waitFor({ state: 'detached', timeout: 3000 });
+  assert.equal(await page.evaluate(async () => (await window.__TAURI_INTERNALS__.invoke('list_timers'))[0].status), 'running');
+
+  // A reset and start in the main window can both occur between overlay polls.
+  await page.evaluate(async () => {
+   const invoke = window.__TAURI_INTERNALS__.invoke;
+   await invoke('reset_timer', { id: 'fixture-timer' });
+   await invoke('start_timer', { id: 'fixture-timer' });
+  });
+  await card.waitFor({ timeout: 3000 });
+
+  // Resume while the hide animation still has a pending callback.
+  await card.locator('[data-hide-overlay-timer]').click();
+  await card.and(page.locator('.is-evaporating')).waitFor({ timeout: 1000 });
+  await page.evaluate(async () => {
+   const invoke = window.__TAURI_INTERNALS__.invoke;
+   await invoke('pause_timer', { id: 'fixture-timer' });
+   await invoke('start_timer', { id: 'fixture-timer' });
+  });
+  await card.and(page.locator(':not(.is-evaporating)')).waitFor({ timeout: 3000 });
+  const callIndex = await page.evaluate(() => window.featureFixture.calls.length);
+  await page.waitForFunction(index => window.featureFixture.calls.slice(index).filter(call => call.command === 'list_timers').length >= 3, callIndex, { timeout: 3000 });
+  assert.equal(await card.count(), 1);
+ } finally { await context.close(); }
+});
