@@ -182,20 +182,6 @@ pub(crate) fn resize_overlay_for_timers(
         .map(|m| m.size().height as f64 / m.scale_factor() - 48.0)
         .unwrap_or(1000.0);
     let (width, height) = overlay_timer_window_size(timer_count, max_width, available_height);
-    // Wayland leaves placement to the compositor. Shrinking can move a floating
-    // window, so retain its size as timer cards disappear.
-    #[cfg(target_os = "linux")]
-    let (width, height) = {
-        let scale = window
-            .scale_factor()
-            .map_err(|_| AppError::invalid_state())?;
-        let current = window.inner_size().map_err(|_| AppError::invalid_state())?;
-        let current = current.to_logical::<f64>(scale);
-        if width <= current.width && height <= current.height {
-            return Ok(overlay_timer_rows(available_height));
-        }
-        (width.max(current.width), height.max(current.height))
-    };
     window
         .set_size(LogicalSize::new(width, height))
         .map_err(|_| AppError::storage())?;
